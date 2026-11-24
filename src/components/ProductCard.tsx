@@ -26,14 +26,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const activeImage = images[isHovered && images.length > 1 ? 1 : 0] || images[0];
   const isOutOfStock = item.inStockTotal === 0;
 
-  // Primary badge tag
-  const primaryTag = item.tags.includes('Bestseller') 
-    ? 'Bestseller' 
-    : (item.tags.includes('New Arrival') 
-        ? 'New' 
-        : (item.tags.includes('Festive Special') 
-            ? 'Festive' 
-            : (item.tags.includes('Handloom') ? 'Handloom' : null)));
+  // Primary badge tag - only show if item.tags has entries
+  const primaryTag = (item.tags && item.tags.length > 0)
+    ? (item.tags.includes('Bestseller') 
+        ? 'Bestseller' 
+        : (item.tags.includes('New Arrival') 
+            ? 'New' 
+            : (item.tags.includes('Festive Special') 
+                ? 'Festive' 
+                : (item.tags.includes('Handloom') ? 'Handloom' : null))))
+    : null;
 
   return (
     <div
@@ -103,17 +105,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Pricing Row */}
         <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
-          <span className="text-[16px] font-semibold text-[#1D1D1F]">
-            {formatPrice(item.price)}
-          </span>
-          {item.originalPrice && (
-            <span className="text-[14px] text-[#6E6E73] line-through">
-              {formatPrice(item.originalPrice)}
-            </span>
-          )}
-          {item.discountPercent && (
-            <span className="text-[14px] text-[#6D1A33] font-medium">
-              {item.discountPercent}% off
+          {item.price > 0 ? (
+            <>
+              <span className="text-[16px] font-semibold text-[#1D1D1F]">
+                {formatPrice(item.price)}
+              </span>
+              {item.originalPrice ? (
+                <span className="text-[14px] text-[#6E6E73] line-through">
+                  {formatPrice(item.originalPrice)}
+                </span>
+              ) : null}
+              {item.discountPercent ? (
+                <span className="text-[14px] text-[#6D1A33] font-medium">
+                  {item.discountPercent}% off
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-[14px] font-semibold text-[#8B5E3C]">
+              Price coming soon
             </span>
           )}
         </div>
@@ -128,11 +138,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               title={c.name}
             />
           ))}
-          <span className="text-[13px] text-[#6E6E73] ml-1 flex items-center gap-0.5">
-            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-            <span>{item.rating.toFixed(1)}</span>
-            <span>({item.reviewCount})</span>
-          </span>
+          {item.reviewCount > 0 && (
+            <span className="text-[13px] text-[#6E6E73] ml-1 flex items-center gap-0.5">
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+              <span>{item.rating.toFixed(1)}</span>
+              <span>({item.reviewCount})</span>
+            </span>
+          )}
         </div>
       </button>
 

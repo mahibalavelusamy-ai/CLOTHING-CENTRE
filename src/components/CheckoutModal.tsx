@@ -695,7 +695,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Saree pre-pleating request, wedding gift wrap, or bell/gate instructions"
+                  placeholder="e.g. Gift packaging or special delivery instructions"
                   value={orderNote}
                   onChange={(e) => setOrderNote(e.target.value)}
                   className="w-full px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-lg text-stone-900 focus:outline-none focus:border-amber-600"

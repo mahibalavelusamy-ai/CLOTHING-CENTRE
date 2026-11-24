@@ -34,7 +34,6 @@ const SAREE_SPECS = [
   { aspect: 'Saree Body & Pallu', dimension: '5.5 Meters (Full Standard Draped Length)' },
   { aspect: 'Blouse Piece', dimension: '0.8 Meters (Matching unstitched pure fabric piece attached)' },
   { aspect: 'Saree Width', dimension: '45 to 48 Inches (Standard height drape)' },
-  { aspect: 'In-Store Pre-Pleating', dimension: '5 to 7 uniform front pleats with secured pallu folds' },
 ];
 
 export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
@@ -107,7 +106,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
                 : 'bg-stone-100 text-stone-600 hover:text-stone-900'
             }`}
           >
-            Sarees & Pre-Pleating (புடவை)
+            Sarees (புடவை)
           </button>
           <button
             onClick={() => setActiveTab('coords')}
@@ -164,16 +163,16 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
             <div className="p-3.5 bg-amber-50/80 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-950">
               <Sparkles className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold block">Boutique Alteration Margin:</span>
+                <span className="font-bold block">Size Recommendation:</span>
                 <span className="text-amber-900 text-[11px]">
-                  All stitched blouses include a generous 2-inch inner fabric seam allowance on both sides for effortless tailoring adjustment.
+                  Please refer to bust and waist measurements for best fit. Contact our store if you need assistance.
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Tab 2: Sarees & Pre-Pleating */}
+        {/* Tab 2: Sarees */}
         {activeTab === 'sarees' && (
           <div className="mt-5 space-y-4">
             <div className="overflow-x-auto rounded-xl border border-stone-200">
@@ -193,16 +192,6 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
                   ))}
                 </tbody>
               </table>
-            </div>
-
-            <div className="p-3.5 bg-amber-50/80 border border-amber-200/80 rounded-xl space-y-2 text-xs text-amber-950">
-              <div className="flex items-center gap-2 font-bold text-amber-900">
-                <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>In-Store Saree Pre-Pleating Service (புடவை மடிப்பு சேவை):</span>
-              </div>
-              <p className="text-amber-900 text-[11px] leading-relaxed">
-                Before your wedding, engagement, or school farewell, bring your saree to Yaazh Boutique. Our master draper will steam-press, pin uniform 5-7 front pleats, and fold it into an elegant presentation box. Ready to slip into and drape in less than 60 seconds!
-              </p>
             </div>
           </div>
         )}

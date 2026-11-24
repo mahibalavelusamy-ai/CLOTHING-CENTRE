@@ -4,8 +4,10 @@ import { StaffOutletContext } from './StaffPortalLayout';
 import { ProductFormModal } from './ProductFormModal';
 import { ClothingItem, Department, Size } from '../../types';
 import { DEPARTMENT_CONFIG, DEPARTMENTS } from '../../data/catalogConfig';
-import { STOCK_ITEM_IMAGES } from '../../data/clothingData';
+import { STOCK_ITEM_IMAGES, INITIAL_CLOTHING_ITEMS } from '../../data/clothingData';
 import { formatPrice } from '../../lib/format';
+import { useAuth } from '../../lib/authContext';
+import { importCatalogueToFirestore } from '../../lib/firebase';
 import { 
   Package, 
   PlusCircle, 
@@ -14,18 +16,20 @@ import {
   Trash2, 
   AlertTriangle, 
   Check, 
-  ExternalLink,
-  Tag,
-  DollarSign,
-  Boxes,
-  LayoutGrid,
-  List,
-  X,
-  Filter,
-  Sparkles
+  ExternalLink, 
+  Tag, 
+  DollarSign, 
+  Boxes, 
+  LayoutGrid, 
+  List, 
+  X, 
+  Filter, 
+  Sparkles,
+  DownloadCloud
 } from 'lucide-react';
 
 export const StaffProducts: React.FC = () => {
+  const { isAdmin } = useAuth();
   const { 
     inventory, 
     onAddNewItem, 
@@ -46,6 +50,24 @@ export const StaffProducts: React.FC = () => {
   // Quick price edit state
   const [quickPrice, setQuickPrice] = useState<Record<string, number>>({});
   const [priceSuccessId, setPriceSuccessId] = useState<string | null>(null);
+
+  // Catalogue Import State (admin only)
+  const [isImporting, setIsImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState<{ imported: number; skipped: number } | null>(null);
+
+  const handleImportCatalogue = async () => {
+    if (!isAdmin || isImporting) return;
+    setIsImporting(true);
+    setImportSummary(null);
+    try {
+      const result = await importCatalogueToFirestore(INITIAL_CLOTHING_ITEMS);
+      setImportSummary(result);
+    } catch (err) {
+      console.error('Failed to import catalogue:', err);
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   // Filter products
   const filteredProducts = inventory.filter((item) => {
@@ -144,6 +166,18 @@ export const StaffProducts: React.FC = () => {
             </button>
           </div>
 
+          {isAdmin && (
+            <button
+              onClick={handleImportCatalogue}
+              disabled={isImporting}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+              title="Import catalogue items into Firestore (never overwrites existing products)"
+            >
+              <DownloadCloud className="w-4 h-4 text-[#C9A45C]" />
+              <span>{isImporting ? 'Importing…' : 'Import catalogue'}</span>
+            </button>
+          )}
+
           <button
             onClick={handleOpenAdd}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#6D1A33] hover:bg-[#561428] text-white rounded-xl text-xs font-bold shadow-lg shadow-[#6D1A33]/20 transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
@@ -153,6 +187,24 @@ export const StaffProducts: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Import Result Notification */}
+      {importSummary && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 flex items-center justify-between text-xs animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>
+              <strong>Catalogue import complete:</strong> {importSummary.imported} items imported to Firestore, {importSummary.skipped} items skipped (already existed).
+            </span>
+          </div>
+          <button
+            onClick={() => setImportSummary(null)}
+            className="text-emerald-700 hover:text-emerald-900 font-bold ml-4 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-5 rounded-2xl border border-[#E8E8ED] shadow-xs space-y-4">
@@ -331,8 +383,12 @@ export const StaffProducts: React.FC = () => {
 
                   {/* Top Floating Badges */}
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
-                    {/* Tag badge */}
-                    {item.tags?.[0] ? (
+                    {/* Tag badge or Needs price */}
+                    {(!item.price || item.price === 0) ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-xs">
+                        Needs price
+                      </span>
+                    ) : item.tags?.[0] ? (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/95 text-[#6D1A33] border border-[#6D1A33]/20 shadow-xs backdrop-blur-xs">
                         {item.tags[0]}
                       </span>
@@ -500,11 +556,15 @@ export const StaffProducts: React.FC = () => {
                           <div>
                             <p className="font-bold text-stone-900 leading-tight">{item.name}</p>
                             <p className="text-[10px] font-mono text-stone-400 mt-0.5">{item.sku}</p>
-                            {item.tags?.[0] && (
+                            {(!item.price || item.price === 0) ? (
+                              <span className="inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500 text-white">
+                                Needs price
+                              </span>
+                            ) : item.tags?.[0] ? (
                               <span className="inline-block mt-0.5 text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">
                                 {item.tags[0]}
                               </span>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       </td>

@@ -6,6 +6,8 @@ export interface DepartmentMeta {
   sizes: Size[];
 }
 
+export const SHOW_UNPRICED_IN_STORE = true;
+
 export const DEPARTMENT_CONFIG: Record<Exclude<Department, 'all'>, DepartmentMeta> = {
   sarees: {
     label: 'Sarees',
@@ -21,14 +23,13 @@ export const DEPARTMENT_CONFIG: Record<Exclude<Department, 'all'>, DepartmentMet
     sizes: ['Free Size'],
   },
   kurtis: {
-    label: 'Kurtis & Suits',
+    label: 'Kurtis',
     categories: [
-      'Kurtis',
-      'Chudidar Sets',
-      'Anarkali Suits',
-      'Palazzo & Pant Sets',
+      'Straight Kurtis',
+      'Kurti Sets',
+      'Flared Kurtis',
     ],
-    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL'],
   },
   kids: {
     label: 'Kidswear',
@@ -82,7 +83,7 @@ export const DEPARTMENT_CONFIG: Record<Exclude<Department, 'all'>, DepartmentMet
 export const DEPARTMENTS: { id: Department; label: string }[] = [
   { id: 'all', label: 'All Collections' },
   { id: 'sarees', label: 'Sarees' },
-  { id: 'kurtis', label: 'Kurtis & Suits' },
+  { id: 'kurtis', label: 'Kurtis' },
   { id: 'kids', label: 'Kidswear' },
   { id: 'blouses', label: 'Blouses & Crop Tops' },
   { id: 'coords', label: 'Co-ords' },

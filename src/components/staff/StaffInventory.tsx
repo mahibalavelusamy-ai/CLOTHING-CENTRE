@@ -297,6 +297,11 @@ export const StaffInventory: React.FC = () => {
                         <span className="text-[10px] uppercase font-semibold px-2 py-0.2 rounded-full bg-stone-100 text-stone-600">
                           {item.department}
                         </span>
+                        {(!item.price || item.price === 0) && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500 text-white">
+                            Needs price
+                          </span>
+                        )}
                       </div>
                       <h3 className="text-sm font-bold text-stone-900 leading-tight mt-0.5 truncate">
                         {item.name}

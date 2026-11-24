@@ -18,7 +18,7 @@ import { CustomerAuthModal } from './CustomerAuthModal';
 import { WhatsAppButton } from './WhatsAppButton';
 import { MobileBottomNav } from './MobileBottomNav';
 import { INITIAL_CLOTHING_ITEMS, STORE_CENTRE_INFO, ensureItemImages } from '../data/clothingData';
-import { DEPARTMENTS, DEPARTMENT_CONFIG, ALL_CATEGORIES } from '../data/catalogConfig';
+import { DEPARTMENTS, DEPARTMENT_CONFIG, ALL_CATEGORIES, SHOW_UNPRICED_IN_STORE } from '../data/catalogConfig';
 import { formatPrice } from '../lib/format';
 import { 
   ClothingItem, 
@@ -150,10 +150,7 @@ export const Storefront: React.FC = () => {
       (realtimeItems) => {
         if (!isMounted) return;
         if (realtimeItems && realtimeItems.length > 0) {
-          const existingIds = new Set(realtimeItems.map((i) => i.id));
-          const missingInitial = INITIAL_CLOTHING_ITEMS.filter((i) => !existingIds.has(i.id));
-          const combined = [...realtimeItems, ...missingInitial];
-          const hydrated = combined.map(ensureItemImages);
+          const hydrated = realtimeItems.map(ensureItemImages);
           setInventory(hydrated);
         } else {
           setInventory(INITIAL_CLOTHING_ITEMS.map(ensureItemImages));
@@ -287,6 +284,11 @@ export const Storefront: React.FC = () => {
   const filteredProducts = useMemo(() => {
     return inventory
       .filter((item) => {
+        const isUnpriced = !item.price || item.price === 0;
+        if (!SHOW_UNPRICED_IN_STORE && isUnpriced) {
+          return false;
+        }
+
         if (filters.department !== 'all' && item.department !== filters.department) {
           return false;
         }
@@ -299,9 +301,18 @@ export const Storefront: React.FC = () => {
           );
           if (!hasSelectedSize) return false;
         }
-        if (item.price < filters.priceRange[0] || item.price > filters.priceRange[1]) {
-          return false;
+
+        // Price filter: unpriced items are excluded if price filtering is actively applied
+        if (isUnpriced) {
+          if (filters.priceRange[0] > 0 || (maxPriceInCatalog > 0 && filters.priceRange[1] < maxPriceInCatalog)) {
+            return false;
+          }
+        } else {
+          if (item.price < filters.priceRange[0] || item.price > filters.priceRange[1]) {
+            return false;
+          }
         }
+
         if (filters.inStockOnly && item.inStockTotal <= 0) {
           return false;
         }
@@ -310,8 +321,8 @@ export const Storefront: React.FC = () => {
           const matchName = item.name.toLowerCase().includes(q);
           const matchCategory = item.category.toLowerCase().includes(q);
           const matchSku = item.sku.toLowerCase().includes(q);
-          const matchFabric = item.fabric.toLowerCase().includes(q);
-          const matchDesc = item.description.toLowerCase().includes(q);
+          const matchFabric = item.fabric ? item.fabric.toLowerCase().includes(q) : false;
+          const matchDesc = item.description ? item.description.toLowerCase().includes(q) : false;
           const matchTags = item.tags.some((t) => t.toLowerCase().includes(q));
 
           if (!matchName && !matchCategory && !matchSku && !matchFabric && !matchDesc && !matchTags) {
@@ -322,10 +333,22 @@ export const Storefront: React.FC = () => {
       })
       .sort((a, b) => {
         switch (filters.sortBy) {
-          case 'price-asc':
+          case 'price-asc': {
+            const aUnpriced = !a.price || a.price === 0;
+            const bUnpriced = !b.price || b.price === 0;
+            if (aUnpriced && bUnpriced) return 0;
+            if (aUnpriced) return 1;
+            if (bUnpriced) return -1;
             return a.price - b.price;
-          case 'price-desc':
+          }
+          case 'price-desc': {
+            const aUnpriced = !a.price || a.price === 0;
+            const bUnpriced = !b.price || b.price === 0;
+            if (aUnpriced && bUnpriced) return 0;
+            if (aUnpriced) return 1;
+            if (bUnpriced) return -1;
             return b.price - a.price;
+          }
           case 'rating':
             return b.rating - a.rating;
           case 'newest':
@@ -337,7 +360,7 @@ export const Storefront: React.FC = () => {
             return b.rating - a.rating;
         }
       });
-  }, [inventory, filters]);
+  }, [inventory, filters, maxPriceInCatalog]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -355,8 +378,9 @@ export const Storefront: React.FC = () => {
     !filters.inStockOnly;
 
   const featuredProducts = useMemo(() => {
-    if (featuredTab === 'all') return inventory;
-    return inventory.filter((i) => i.department === featuredTab);
+    const base = SHOW_UNPRICED_IN_STORE ? inventory : inventory.filter((i) => i.price > 0);
+    if (featuredTab === 'all') return base;
+    return base.filter((i) => i.department === featuredTab);
   }, [inventory, featuredTab]);
 
   const railCategories = useMemo(() => {

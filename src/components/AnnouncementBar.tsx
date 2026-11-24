@@ -7,8 +7,8 @@ const MESSAGES = [
     text: 'வணக்கம்! Welcome to Yaazh Boutique, Oddanchatram & Kallimandayam',
   },
   {
-    icon: Scissors,
-    text: 'Saree Pre-Pleating & Box Folding in Store · புடவை மடிப்பு சேவை',
+    icon: Sparkles,
+    text: 'Visit us at MR Complex, Kallimandayam Road, Oddanchatram',
   },
   {
     icon: Truck,

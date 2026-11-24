@@ -265,6 +265,27 @@ export function subscribeToCustomerOrders(
 }
 
 // Real-time Database Operations - Garments / Products
+export async function importCatalogueToFirestore(items: ClothingItem[]): Promise<{ imported: number; skipped: number }> {
+  let imported = 0;
+  let skipped = 0;
+  for (const item of items) {
+    try {
+      const docRef = doc(db, 'clothing_items', item.id);
+      const snap = await getDoc(docRef);
+      if (!snap.exists()) {
+        await setDoc(docRef, item);
+        imported++;
+      } else {
+        skipped++;
+      }
+    } catch (error) {
+      console.warn(`Skipping item import for ${item.id}:`, error);
+      skipped++;
+    }
+  }
+  return { imported, skipped };
+}
+
 export async function addOrUpdateClothingItemInFirestore(item: ClothingItem) {
   const path = `clothing_items/${item.id}`;
   try {

@@ -7,6 +7,7 @@ export type Size =
   | 'L' 
   | 'XL' 
   | 'XXL' 
+  | '2XL'
   | '3XL' 
   | '32' 
   | '34' 

@@ -58,9 +58,10 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
   const selectedSizeInfo = item.sizes.find(s => s.size === selectedSize);
   const availableStock = selectedSizeInfo?.stock ?? 0;
   const isOutOfStock = availableStock === 0;
+  const isUnpriced = !item.price || item.price === 0;
 
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock || isUnpriced) return;
     onAddToCart(item, selectedSize, selectedColorIdx, quantity);
   };
 
@@ -155,11 +156,13 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
               <span className="text-amber-800 font-semibold uppercase tracking-wider">
                 {item.category} • {item.department.toUpperCase()}
               </span>
-              <div className="flex items-center gap-1 text-stone-900">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <span className="font-bold">{item.rating}</span>
-                <span className="text-stone-500">({item.reviewCount} customer reviews)</span>
-              </div>
+              {item.reviewCount > 0 && (
+                <div className="flex items-center gap-1 text-stone-900">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span className="font-bold">{item.rating}</span>
+                  <span className="text-stone-500">({item.reviewCount} customer reviews)</span>
+                </div>
+              )}
             </div>
 
             {/* Title */}
@@ -186,71 +189,63 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
 
             {/* Pricing */}
             <div className="flex items-baseline gap-3 mt-3">
-              <span className="text-2xl font-bold text-stone-900 font-mono">
-                {formatPrice(item.price)}
-              </span>
-              {item.originalPrice && (
-                <span className="text-sm text-stone-400 line-through font-mono">
-                  {formatPrice(item.originalPrice)}
+              {item.price > 0 ? (
+                <>
+                  <span className="text-2xl font-bold text-stone-900 font-mono">
+                    {formatPrice(item.price)}
+                  </span>
+                  {item.originalPrice ? (
+                    <span className="text-sm text-stone-400 line-through font-mono">
+                      {formatPrice(item.originalPrice)}
+                    </span>
+                  ) : null}
+                  <span className="text-xs text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    In-Stock at Boutique
+                  </span>
+                </>
+              ) : (
+                <span className="text-xl font-bold text-[#8B5E3C]">
+                  Price coming soon
                 </span>
               )}
-              <span className="text-xs text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                In-Stock at Boutique
-              </span>
             </div>
 
             {/* Description */}
-            <p className="text-xs sm:text-sm text-stone-600 mt-4 leading-relaxed">
-              {item.description}
-            </p>
+            {item.description && item.description.trim() !== '' && (
+              <p className="text-xs sm:text-sm text-stone-600 mt-4 leading-relaxed">
+                {item.description}
+              </p>
+            )}
 
             {/* Fabric & Fit badges */}
-            <div className="bg-stone-50 rounded-xl p-3.5 mt-4 border border-stone-200 text-xs space-y-2">
-              <div className="flex">
-                <span className="text-stone-500 w-28 shrink-0 font-medium">Fabric:</span>
-                <span className="text-stone-900 font-medium">{item.fabric}</span>
+            {(Boolean(item.fabric?.trim()) || Boolean(item.careGuide?.trim()) || item.occasion || item.fitType) && (
+              <div className="bg-stone-50 rounded-xl p-3.5 mt-4 border border-stone-200 text-xs space-y-2">
+                {item.fabric && item.fabric.trim() !== '' && (
+                  <div className="flex">
+                    <span className="text-stone-500 w-28 shrink-0 font-medium">Fabric:</span>
+                    <span className="text-stone-900 font-medium">{item.fabric}</span>
+                  </div>
+                )}
+                {item.occasion && (
+                  <div className="flex">
+                    <span className="text-stone-500 w-28 shrink-0 font-medium">Occasion:</span>
+                    <span className="text-stone-900 font-medium">{item.occasion}</span>
+                  </div>
+                )}
+                {item.fitType && (
+                  <div className="flex">
+                    <span className="text-stone-500 w-28 shrink-0 font-medium">Silhouette:</span>
+                    <span className="text-stone-900 font-medium">{item.fitType}</span>
+                  </div>
+                )}
+                {item.careGuide && item.careGuide.trim() !== '' && (
+                  <div className="flex">
+                    <span className="text-stone-500 w-28 shrink-0 font-medium">Care Guide:</span>
+                    <span className="text-stone-600">{item.careGuide}</span>
+                  </div>
+                )}
               </div>
-              {item.occasion && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Occasion:</span>
-                  <span className="text-stone-900 font-medium">{item.occasion}</span>
-                </div>
-              )}
-              {item.blouseIncluded && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Blouse Piece:</span>
-                  <span className="text-emerald-800 font-semibold">Unstitched matching blouse piece included (0.8m)</span>
-                </div>
-              )}
-              {item.department === 'sarees' && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Boutique Service:</span>
-                  <span className="text-amber-800 font-medium">Saree pre-pleating & box-folding on request (புடவை மடிப்பு சேவை)</span>
-                </div>
-              )}
-              {item.department === 'blouses' && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Tailoring Margin:</span>
-                  <span className="text-amber-800 font-medium">Generous 2-inch inner fabric seam allowance on both sides (உள் மடிப்பு)</span>
-                </div>
-              )}
-              {item.tags.includes('Handloom') && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Authenticity:</span>
-                  <span className="text-emerald-800 font-semibold">100% Handloom Certified · நேரடி நெசவாளர் தூய தயாரிப்பு</span>
-                </div>
-              )}
-              {item.fitType && (
-                <div className="flex">
-                  <span className="text-stone-500 w-28 shrink-0 font-medium">Silhouette:</span>
-                  <span className="text-stone-900 font-medium">{item.fitType}</span>
-                </div>
-              )}
-              <div className="flex">
-                <span className="text-stone-500 w-28 shrink-0 font-medium">Care Guide:</span>
-                <span className="text-stone-600">{item.careGuide}</span>
-              </div>
-            </div>
+            )}
 
             {/* Color Selection */}
             {item.colors.length > 0 && (
@@ -370,17 +365,19 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
 
               <button
                 id="quick-view-add-to-cart-btn"
-                disabled={isOutOfStock}
+                disabled={isOutOfStock || isUnpriced}
                 onClick={handleAddToCart}
                 className={`flex-1 py-3 px-6 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[46px] ${
-                  isOutOfStock
+                  isOutOfStock || isUnpriced
                     ? 'bg-[#F5F5F7] border border-[#E8E8ED] text-[#86868B] cursor-not-allowed'
                     : 'bg-[#6D1A33] hover:bg-[#561428] text-white shadow-xs'
                 }`}
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>
-                  {isOutOfStock
+                  {isUnpriced
+                    ? 'Price coming soon'
+                    : isOutOfStock
                     ? 'Sold Out'
                     : isFreeSize
                     ? `Add to Bag • ${formatPrice(item.price * quantity)}`
@@ -405,7 +402,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
             <a
               href={buildLink(
                 STORE_CENTRE_INFO.whatsapp,
-                `Hello ${STORE_CENTRE_INFO.name}! I would like to ask about "${item.name}" (Size: ${selectedSize}, Price: ${formatPrice(item.price)}). Is this available?`
+                `Hello ${STORE_CENTRE_INFO.name}! I would like to ask about "${item.name}" (Size: ${selectedSize}${item.price > 0 ? `, Price: ${formatPrice(item.price)}` : ''}). Is this available?`
               )}
               target="_blank"
               rel="noopener noreferrer"

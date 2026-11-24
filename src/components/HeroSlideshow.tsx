@@ -5,10 +5,10 @@ import {
   ArrowRight, 
   Sparkles, 
   MessageCircle, 
-  Truck, 
   Store, 
-  ShieldCheck, 
-  Scissors 
+  Phone,
+  Clock,
+  MapPin
 } from 'lucide-react';
 import { Department } from '../types';
 import { STORE_CENTRE_INFO } from '../data/clothingData';
@@ -35,65 +35,52 @@ interface Slide {
 const SLIDES: Slide[] = [
   {
     id: 'slide-1',
-    eyebrow: 'TRADITIONAL HANDLOOMS · தூய கைத்தறி',
-    tamilTag: 'பாரம்பரிய காஞ்சிபுரம் & பட்டு',
-    headline: 'Kanjivaram Silk, woven for weddings & auspicious Muhurthams.',
-    subtext: 'Handloom pure silk sarees with korvai temple borders and pure zari pallu, curated piece by piece for our flagship boutique in Oddanchatram.',
-    buttonText: 'Shop Sarees',
-    consultationQuery: 'வணக்கம் Yaazh Boutique! I would like to consult your stylist regarding your Handwoven Kanjivaram, Tussar & Chettinad Sarees.',
-    department: 'sarees',
+    eyebrow: 'YAAZH BOUTIQUE · ODDANCHATRAM',
+    tamilTag: 'யாழ் ஆடைகள் மையம்',
+    headline: 'Yaazh Boutique, Oddanchatram',
+    subtext: 'Visit our boutique at MR Complex, Kallimandayam Main Road, Oddanchatram for curated women’s ethnic wear.',
+    buttonText: 'Explore Collection',
+    consultationQuery: 'Hello Yaazh Boutique! I would like to enquire about visiting your store in Oddanchatram.',
+    department: 'all',
     category: 'All',
-    imageUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1600&q=85',
-    statPill: 'Pure Silk Mark • Handwoven Zari'
+    imageUrl: '/products/kurtis/yb-k01-kurti-cream-teal-pink-watercolour-floral.jpg',
+    statPill: 'Oddanchatram Store',
   },
   {
     id: 'slide-2',
-    eyebrow: 'ARTISANAL TAILORING · பிரத்தியேக தையல்',
-    tamilTag: 'பிளவுஸ் & காட்டன் டாப்ஸ்',
-    headline: 'Handcrafted Cotton Crop Tops & Designer Blouses.',
-    subtext: 'Natural botanical block prints, rustic wooden buttons, and tailored cuts with 2-inch alteration margins (உள் மடிப்பு) in sizes 32 to 46.',
-    buttonText: 'Shop Crop Tops & Blouses',
-    consultationQuery: 'வணக்கம் Yaazh Boutique! I would like to inquire about your Cotton Crop Tops & Designer Blouses collection with alteration margins.',
-    department: 'blouses',
+    eyebrow: 'NEW COLLECTION IN STORE',
+    tamilTag: 'புதிய குர்தி வரவுகள்',
+    headline: 'Kurtis now in store',
+    subtext: 'Explore our latest collection of straight kurtis, kurti sets, and flared kurtis now available in-store.',
+    buttonText: 'Shop Kurtis',
+    consultationQuery: 'Hello Yaazh Boutique! I would like to enquire about your Kurtis collection in store.',
+    department: 'kurtis',
     category: 'All',
-    imageUrl: '/products/crop-tops/crop-tops-collection-banner.png',
-    statPill: 'Pure Cotton • 2" Alteration Margin'
-  },
-  {
-    id: 'slide-3',
-    eyebrow: 'FESTIVE & CONTEMPORARY · பண்டிகை கால ஆடைகள்',
-    tamilTag: 'சல்வார் & கோ-ஆர்ட் செட்ஸ்',
-    headline: 'Chanderi Suits, Co-ord Sets & Pure Mulmul Silhouettes.',
-    subtext: 'Breezy pure mulmul cotton coordinates and Banarasi zari suits crafted for pooja celebrations, family gatherings, and everyday grace.',
-    buttonText: 'Discover Co-ords & Suits',
-    consultationQuery: 'வணக்கம் Yaazh Boutique! I would like to know more about available sizes in your Co-ord Sets & Chanderi Salwar Suits.',
-    department: 'coords',
-    category: 'All',
-    imageUrl: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1600&q=85',
-    statPill: 'Chanderi & Mulmul • Festive Grace'
+    imageUrl: '/products/kurtis/yb-k12-kurti-set-cream-teal-green-floral.jpg',
+    statPill: 'Sizes S to 3XL',
   },
 ];
 
 const TRUST_POINTS = [
   {
-    icon: ShieldCheck,
-    title: '100% Handloom & Silk Mark',
-    desc: 'நேரடி நெசவாளர் தூய தயாரிப்பு',
+    icon: MapPin,
+    title: 'Visit Our Store',
+    desc: 'MR Complex, Kallimandayam, Oddanchatram',
   },
   {
-    icon: Scissors,
-    title: 'Saree Pre-Pleating',
-    desc: 'புடவை மடிப்பு & பெட்டி மடிப்பு',
+    icon: Phone,
+    title: 'Call Us',
+    desc: `${STORE_CENTRE_INFO.phone} · ${STORE_CENTRE_INFO.phone2}`,
   },
   {
-    icon: Truck,
-    title: 'Free Express Delivery',
-    desc: 'Orders above ₹1,999 across India',
+    icon: MessageCircle,
+    title: 'WhatsApp Assistance',
+    desc: `+${STORE_CENTRE_INFO.whatsapp}`,
   },
   {
-    icon: Store,
-    title: 'Boutique Store Pickup',
-    desc: 'MR Complex, Oddanchatram',
+    icon: Clock,
+    title: 'Store Timings',
+    desc: STORE_CENTRE_INFO.hours,
   },
 ];
 
@@ -164,7 +151,7 @@ export const HeroSlideshow: React.FC<HeroSlideshowProps> = ({ onSelectCategory }
 
   return (
     <section className="mb-14 space-y-6 pt-2 sm:pt-4">
-      {/* Editorial Headline on Top (Apple-style) */}
+      {/* Editorial Headline on Top */}
       <div className="text-center max-w-4xl mx-auto px-4">
         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-[#1D1D1F] leading-[1.08] transition-all">
           {slide.headline}
@@ -230,7 +217,7 @@ export const HeroSlideshow: React.FC<HeroSlideshowProps> = ({ onSelectCategory }
                   loading={idx === 0 ? 'eager' : 'lazy'}
                 />
 
-                {/* Subtle Luxury Gradient on Bottom */}
+                {/* Subtle Gradient on Bottom */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
               </div>
             );

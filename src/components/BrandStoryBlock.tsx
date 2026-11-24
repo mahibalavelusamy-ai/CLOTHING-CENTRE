@@ -9,39 +9,39 @@ export const BrandStoryBlock: React.FC = () => {
       <section className="max-w-7xl mx-auto px-2 sm:px-4">
         <div className="bg-[#F5F5F7] border border-[#E8E8ED] rounded-[24px] sm:rounded-[28px] p-8 sm:p-14 grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-12">
           
-          {/* Card 1: Saree Pre-Pleating */}
+          {/* Card 1: Boutique Store */}
           <div className="space-y-3">
             <div className="w-10 h-10 rounded-2xl bg-[#F3E8EB] text-[#6D1A33] flex items-center justify-center">
-              <Scissors className="w-5 h-5" />
+              <Store className="w-5 h-5" />
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-xl font-semibold text-[#1D1D1F] tracking-tight">
-                Saree pre-pleating
+                Oddanchatram Store
               </h3>
               <span className="font-tamil text-xs font-semibold text-[#6D1A33]">
-                புடவை மடிப்பு
+                நேரடி அங்காடி
               </span>
             </div>
             <p className="text-[15px] leading-relaxed text-[#6E6E73] font-normal">
-              Bring your silk saree to our store before weddings or celebrations. We pleat, pin, steam-press, and box-fold it with artisanal precision so you can drape in under 60 seconds.
+              Visit our boutique in MR Complex, Kallimandayam Main Road, Oddanchatram to browse our latest kurtis, sets, and boutique garments in person.
             </p>
           </div>
 
-          {/* Card 2: Handloom & Boutique Apparel */}
+          {/* Card 2: Boutique Apparel */}
           <div className="space-y-3">
             <div className="w-10 h-10 rounded-2xl bg-[#F3E8EB] text-[#6D1A33] flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-xl font-semibold text-[#1D1D1F] tracking-tight">
-                Authentic handlooms
+                Curated Kurtis & Sets
               </h3>
               <span className="font-tamil text-xs font-semibold text-[#6D1A33]">
-                தூய கைத்தறி
+                சிறப்பு ஆடைகள்
               </span>
             </div>
             <p className="text-[15px] leading-relaxed text-[#6E6E73] font-normal">
-              Directly curated from generational master weavers across Kanchipuram, Chettinad, and Arani. Pure zari borders, artisan block printed crop tops, and tailored designer blouses.
+              Carefully chosen straight kurtis, kurti sets with matching pants, and flared silhouettes available in everyday and festive styles.
             </p>
           </div>
 

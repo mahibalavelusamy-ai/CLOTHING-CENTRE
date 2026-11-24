@@ -76,7 +76,7 @@ function nowString() {
 }
 
 const EXAMPLE_COMMANDS = [
-  'Restock 20 units of Kanjivaram Saree',
+  'Restock 20 units of Straight Kurti',
   'Set size M of Floral Rayon Kurti to 15',
   'Add 10 units to all sizes of Cotton Kurti',
   'Subtract 5 from XL of Anarkali Gown',
@@ -574,7 +574,7 @@ export const VoiceStockAssistant: React.FC<VoiceStockAssistantProps> = ({
                 type="text"
                 value={transcript}
                 onChange={(e) => { setTranscript(e.target.value); setParsedResult(null); }}
-                placeholder="e.g. Set Kanjivaram saree to 20 units"
+                placeholder="e.g. Set Straight kurti to 20 units"
                 className="flex-1 px-3.5 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-[#6D1A33] text-stone-900 placeholder-stone-400"
                 onKeyDown={(e) => { if (e.key === 'Enter' && transcript.trim()) processTranscript(transcript); }}
               />
