@@ -245,26 +245,32 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Live Search Suggestions Dropdown */}
             {isSearchFocused && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-[#E8E8ED] rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-[#E8E8ED] animate-in fade-in duration-150">
-                {searchQuery.trim().length > 0 && liveSuggestions.length > 0 && (
-                  <div className="p-3">
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-[#6D1A33] mb-1.5 px-2">
-                      Matching Pieces
+                {searchQuery.trim().length > 0 && (
+                  liveSuggestions.length > 0 ? (
+                    <div className="p-3">
+                      <div className="text-[10px] uppercase font-bold tracking-wider text-[#6D1A33] mb-1.5 px-2">
+                        Matching Pieces
+                      </div>
+                      <div className="space-y-0.5">
+                        {liveSuggestions.map((sug, idx) => (
+                          <button
+                            key={`${sug.text}-${idx}`}
+                            onClick={() => handleSelectSearchTerm(sug.text)}
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-left text-[#1D1D1F] hover:bg-[#F5F5F7] hover:text-[#6D1A33] transition-colors cursor-pointer"
+                          >
+                            <span className="font-medium truncate">{sug.text}</span>
+                            <span className="text-[10px] text-[#6E6E73] uppercase tracking-wider shrink-0 ml-2">
+                              {sug.type}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="space-y-0.5">
-                      {liveSuggestions.map((sug, idx) => (
-                        <button
-                          key={`${sug.text}-${idx}`}
-                          onClick={() => handleSelectSearchTerm(sug.text)}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-left text-[#1D1D1F] hover:bg-[#F5F5F7] hover:text-[#6D1A33] transition-colors cursor-pointer"
-                        >
-                          <span className="font-medium truncate">{sug.text}</span>
-                          <span className="text-[10px] text-[#6E6E73] uppercase tracking-wider shrink-0 ml-2">
-                            {sug.type}
-                          </span>
-                        </button>
-                      ))}
+                  ) : (
+                    <div className="p-4 text-center text-xs text-[#6E6E73]">
+                      No products match &ldquo;{searchQuery.trim()}&rdquo;
                     </div>
-                  </div>
+                  )
                 )}
 
                 {recentSearches.length > 0 && (

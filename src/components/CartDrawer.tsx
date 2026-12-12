@@ -194,6 +194,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               cartItems.map((cartItem, idx) => {
                 const item = cartItem.item;
+                const sizeStock = item.sizes.find(s => s.size === cartItem.selectedSize)?.stock ?? 0;
+                const atStockLimit = cartItem.quantity >= sizeStock;
                 return (
                   <div key={`${item.id}-${cartItem.selectedSize}-${idx}`} className="py-4.5 flex gap-4 first:pt-0 last:pb-0">
                     {/* Thumbnail Tile */}
@@ -242,22 +244,36 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                       {/* Stepper & Line Subtotal */}
                       <div className="flex items-center justify-between mt-3 pt-2 border-t border-[#E8E8ED]">
-                        <div className="flex items-center border border-[#D2D2D7] rounded-full bg-white overflow-hidden h-[34px]">
-                          <button
-                            onClick={() => onUpdateQuantity(idx, cartItem.quantity - 1)}
-                            className="px-2.5 text-xs text-[#1D1D1F] hover:bg-[#F5F5F7] cursor-pointer font-bold h-full flex items-center justify-center"
-                          >
-                            −
-                          </button>
-                          <span className="px-2 text-xs font-semibold text-[#1D1D1F]">
-                            {cartItem.quantity}
-                          </span>
-                          <button
-                            onClick={() => onUpdateQuantity(idx, cartItem.quantity + 1)}
-                            className="px-2.5 text-xs text-[#1D1D1F] hover:bg-[#F5F5F7] cursor-pointer font-bold h-full flex items-center justify-center"
-                          >
-                            +
-                          </button>
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center border border-[#D2D2D7] rounded-full bg-white overflow-hidden h-[34px]">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQuantity(idx, cartItem.quantity - 1)}
+                              className="px-2.5 text-xs text-[#1D1D1F] hover:bg-[#F5F5F7] cursor-pointer font-bold h-full flex items-center justify-center"
+                            >
+                              −
+                            </button>
+                            <span className="px-2 text-xs font-semibold text-[#1D1D1F]">
+                              {cartItem.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQuantity(idx, Math.min(sizeStock, cartItem.quantity + 1))}
+                              disabled={atStockLimit}
+                              className="px-2.5 text-xs text-[#1D1D1F] hover:bg-[#F5F5F7] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed font-bold h-full flex items-center justify-center"
+                            >
+                              +
+                            </button>
+                          </div>
+                          {sizeStock === 0 ? (
+                            <span className="text-[11px] font-semibold text-rose-600">
+                              Sold out
+                            </span>
+                          ) : (atStockLimit || sizeStock <= 4) ? (
+                            <span className="text-[11px] font-medium text-amber-700">
+                              Only {sizeStock} left
+                            </span>
+                          ) : null}
                         </div>
 
                         <span className="text-[14px] font-semibold text-[#1D1D1F]">

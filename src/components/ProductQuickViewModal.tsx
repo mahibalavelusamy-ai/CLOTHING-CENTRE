@@ -57,7 +57,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
   const isFreeSize = item.sizes.length === 1 && item.sizes[0].size === 'Free Size';
   const selectedSizeInfo = item.sizes.find(s => s.size === selectedSize);
   const availableStock = selectedSizeInfo?.stock ?? 0;
-  const isOutOfStock = availableStock === 0;
+  const isOutOfStock = item.inStockTotal === 0 || availableStock === 0;
   const isUnpriced = !item.price || item.price === 0;
 
   const handleAddToCart = () => {
@@ -285,13 +285,13 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
                   <span>Size:</span>
                   <span className="text-stone-500 font-normal">
                     {availableStock > 0 ? (
-                      availableStock <= 4 ? (
-                        <span className="text-amber-700 font-medium">Only {availableStock} left at Boutique</span>
+                      (quantity >= availableStock || availableStock <= 4) ? (
+                        <span className="text-amber-700 font-medium">Only {availableStock} left</span>
                       ) : (
                         <span className="text-emerald-700 font-medium">{availableStock} available</span>
                       )
                     ) : (
-                      <span className="text-rose-600">Out of Stock</span>
+                      <span className="text-rose-600 font-medium">Sold out</span>
                     )}
                   </span>
                 </div>
@@ -348,16 +348,19 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
             <div className="flex items-center gap-3">
               <div className="flex items-center border border-[#D2D2D7] rounded-full bg-white h-[46px]">
                 <button
+                  type="button"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-3.5 py-2 text-[#1D1D1F] hover:bg-[#F5F5F7] rounded-l-full cursor-pointer font-bold h-full flex items-center justify-center"
+                  disabled={isOutOfStock || quantity <= 1}
+                  className="px-3.5 py-2 text-[#1D1D1F] hover:bg-[#F5F5F7] rounded-l-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed font-bold h-full flex items-center justify-center"
                 >
                   −
                 </button>
-                <span className="px-2 py-2 text-sm font-semibold font-mono text-[#1D1D1F]">{quantity}</span>
+                <span className="px-2 py-2 text-sm font-semibold font-mono text-[#1D1D1F]">{isOutOfStock ? 0 : quantity}</span>
                 <button
+                  type="button"
                   onClick={() => setQuantity(Math.min(availableStock, quantity + 1))}
-                  disabled={quantity >= availableStock}
-                  className="px-3.5 py-2 text-[#1D1D1F] hover:bg-[#F5F5F7] rounded-r-full cursor-pointer disabled:opacity-40 font-bold h-full flex items-center justify-center"
+                  disabled={isOutOfStock || quantity >= availableStock}
+                  className="px-3.5 py-2 text-[#1D1D1F] hover:bg-[#F5F5F7] rounded-r-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed font-bold h-full flex items-center justify-center"
                 >
                   +
                 </button>
@@ -378,7 +381,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
                   {isUnpriced
                     ? 'Price coming soon'
                     : isOutOfStock
-                    ? 'Sold Out'
+                    ? 'Sold out'
                     : isFreeSize
                     ? `Add to Bag • ${formatPrice(item.price * quantity)}`
                     : `Add (${selectedSize}) to Bag • ${formatPrice(item.price * quantity)}`}

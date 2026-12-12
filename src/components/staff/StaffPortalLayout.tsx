@@ -63,6 +63,8 @@ export const StaffPortalLayout: React.FC = () => {
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSynced, setIsSynced] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [noticeType, setNoticeType] = useState<'success' | 'error'>('success');
 
@@ -74,12 +76,20 @@ export const StaffPortalLayout: React.FC = () => {
 
   // Real-time synchronization for staff portal
   useEffect(() => {
-    const unsubItems = subscribeToClothingItems((items) => {
-      const rawItems = (items && items.length > 0) ? items : INITIAL_CLOTHING_ITEMS;
-      const hydrated = rawItems.map(ensureItemImages);
-      setInventory(hydrated);
-      setIsSynced(true);
-    });
+    setSyncError(null);
+    const unsubItems = subscribeToClothingItems(
+      (items) => {
+        const rawItems = (items && items.length > 0) ? items : INITIAL_CLOTHING_ITEMS;
+        const hydrated = rawItems.map(ensureItemImages);
+        setInventory(hydrated);
+        setIsSynced(true);
+        setSyncError(null);
+      },
+      (err) => {
+        console.warn('Products sync notice:', err);
+        setSyncError('Failed to sync live products from Firestore.');
+      }
+    );
 
     let unsubOrders: (() => void) | undefined;
     if (user && isStaff) {
@@ -87,9 +97,11 @@ export const StaffPortalLayout: React.FC = () => {
         (ordersList) => {
           setOrders(ordersList || []);
           setIsSynced(true);
+          setSyncError(null);
         },
         (err) => {
           console.warn('Orders sync notice:', err);
+          setSyncError('Failed to sync live orders from Firestore.');
         }
       );
     }
@@ -98,7 +110,7 @@ export const StaffPortalLayout: React.FC = () => {
       unsubItems();
       if (unsubOrders) unsubOrders();
     };
-  }, [user, isStaff]);
+  }, [user, isStaff, retryNonce]);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -210,7 +222,9 @@ export const StaffPortalLayout: React.FC = () => {
     } catch (err: unknown) {
       console.error('Failed to update order status:', err);
       setOrders(prevOrders);
-      showNotice(`Status change rejected: ${parseFriendlyErrorMessage(err)}`, 'error');
+      const msg = parseFriendlyErrorMessage(err);
+      showNotice(`Status change rejected: ${msg}`, 'error');
+      throw new Error(msg);
     }
   };
 
@@ -542,6 +556,23 @@ export const StaffPortalLayout: React.FC = () => {
             </a>
           </div>
         </header>
+
+        {/* Firestore Sync Error Banner */}
+        {syncError && (
+          <div className="mx-4 sm:mx-8 mt-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>{syncError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRetryNonce((n) => n + 1)}
+              className="px-3 py-1 bg-amber-700 hover:bg-amber-800 text-white font-semibold rounded-full text-[11px] cursor-pointer shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* View content outlet */}
         <div className="flex-1">

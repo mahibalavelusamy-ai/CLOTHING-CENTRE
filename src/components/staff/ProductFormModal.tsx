@@ -36,8 +36,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [tag, setTag] = useState<'New Arrival' | 'Bestseller' | 'Festive Special' | 'Handloom' | 'Sale'>('New Arrival');
   const [sizeStocks, setSizeStocks] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    department?: string;
+    category?: string;
+    price?: string;
+    submit?: string;
+  }>({});
 
   useEffect(() => {
+    setFieldErrors({});
     if (initialItem) {
       setName(initialItem.name);
       setSku(initialItem.sku);
@@ -51,7 +59,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setFitType(initialItem.fitType || 'Regular Fit');
       setOccasion(initialItem.occasion || 'Festive');
       setBlouseIncluded(Boolean(initialItem.blouseIncluded));
-      setColorName(initialItem.colors?.[0]?.name || 'Traditional Zari');
+      setColorName(initialItem.colors?.[0]?.name || 'Crimson Red');
       setColorHex(initialItem.colors?.[0]?.hex || '#8B0000');
       setImageUrl(initialItem.images?.[0] || '');
       setTag(initialItem.tags?.[0] || 'New Arrival');
@@ -62,16 +70,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       });
       setSizeStocks(stockMap);
     } else {
-      // New Garment defaults
+      // New Garment defaults (no invented details or stock)
       setName('');
       setDepartment('sarees');
       setCategory(DEPARTMENT_CONFIG.sarees.categories[0]);
       setSku(`YB-SAR-${Math.floor(100 + Math.random() * 900)}`);
       setPrice('');
       setOriginalPrice('');
-      setFabric('Silk & Zari Blend');
-      setDescription('Handpicked designer saree curated by Yaazh Boutique.');
-      setCareGuide('Dry clean only to maintain silk luster and zari borders.');
+      setFabric('');
+      setDescription('');
+      setCareGuide('');
       setFitType('Regular Fit');
       setOccasion('Festive');
       setBlouseIncluded(true);
@@ -82,7 +90,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
       const initialSizes: Record<string, number> = {};
       DEPARTMENT_CONFIG.sarees.sizes.forEach((s) => {
-        initialSizes[s] = 10;
+        initialSizes[s] = 0;
       });
       setSizeStocks(initialSizes);
     }
@@ -93,19 +101,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     setDepartment(newDept);
     const cat = DEPARTMENT_CONFIG[newDept].categories[0];
     setCategory(cat);
-    
+    setFieldErrors((prev) => ({ ...prev, department: undefined, category: undefined }));
+
     if (!isEditing) {
       setSku(`YB-${newDept.toUpperCase().slice(0, 3)}-${Math.floor(100 + Math.random() * 900)}`);
       setBlouseIncluded(newDept === 'sarees');
-      setCareGuide(
-        newDept === 'sarees' 
-          ? 'Dry clean only to maintain silk luster and zari borders.'
-          : 'Gentle hand wash with mild detergent, shade dry.'
-      );
+      setCareGuide('');
 
       const newStocks: Record<string, number> = {};
       DEPARTMENT_CONFIG[newDept].sizes.forEach((s) => {
-        newStocks[s] = s === 'Free Size' ? 10 : 6;
+        newStocks[s] = 0;
       });
       setSizeStocks(newStocks);
     }
@@ -115,14 +120,30 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !price || !fabric.trim()) {
-      alert('Please fill in product name, selling price, and fabric composition.');
+    const errors: typeof fieldErrors = {};
+
+    if (!name.trim()) {
+      errors.name = 'Product name is required.';
+    }
+    if (!department) {
+      errors.department = 'Department is required.';
+    }
+    if (!category.trim()) {
+      errors.category = 'Category is required.';
+    }
+    const priceNum = Number(price);
+    if (price.trim() === '' || Number.isNaN(priceNum) || priceNum < 0) {
+      errors.price = 'Enter a valid selling price (0 or more).';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
 
+    setFieldErrors({});
     setSaving(true);
     try {
-      const priceNum = parseFloat(price);
       const origPriceNum = originalPrice ? parseFloat(originalPrice) : undefined;
       const discount = origPriceNum && origPriceNum > priceNum
         ? Math.round(((origPriceNum - priceNum) / origPriceNum) * 100)
@@ -130,7 +151,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
       const currentSizes = DEPARTMENT_CONFIG[department].sizes.map((s) => ({
         size: s,
-        stock: sizeStocks[s] !== undefined ? Number(sizeStocks[s]) : 5
+        stock: sizeStocks[s] !== undefined ? Math.max(0, Number(sizeStocks[s])) : 0
       }));
 
       const totalUnits = currentSizes.reduce((sum, s) => sum + s.stock, 0);
@@ -144,28 +165,29 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         price: priceNum,
         originalPrice: origPriceNum,
         discountPercent: discount,
-        rating: initialItem?.rating || 5.0,
-        reviewCount: initialItem?.reviewCount || 1,
+        rating: initialItem?.rating ?? 0,
+        reviewCount: initialItem?.reviewCount ?? 0,
         colors: [
-          { name: colorName.trim() || 'Traditional', hex: colorHex }
+          { name: colorName.trim() || 'Default', hex: colorHex }
         ],
         sizes: currentSizes,
         images: imageUrl.trim() ? [imageUrl.trim()] : (initialItem?.images || []),
-        description: description.trim() || 'Available at Yaazh Boutique.',
+        description: description.trim(),
         fabric: fabric.trim(),
-        careGuide: careGuide.trim() || 'Gentle wash in cold water.',
+        careGuide: careGuide.trim(),
         fitType: department === 'sarees' ? undefined : fitType,
         occasion,
         blouseIncluded: department === 'sarees' ? blouseIncluded : undefined,
-        tags: [tag],
+        tags: initialItem ? initialItem.tags : (tag ? [tag] : []),
         inStockTotal: totalUnits,
-        barcode: initialItem?.barcode || `890${Math.floor(100000000 + Math.random() * 900000000)}`
+        barcode: initialItem?.barcode || ''
       };
 
       await onSave(garment);
       onClose();
     } catch (err) {
       console.error('Failed to save product:', err);
+      setFieldErrors({ submit: err instanceof Error ? err.message : 'Failed to save garment.' });
     } finally {
       setSaving(false);
     }
@@ -202,7 +224,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
           {/* Row 1: Title, SKU, Department */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
@@ -211,21 +233,27 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </label>
               <input
                 type="text"
-                required
                 placeholder="e.g. Pure Tussar Handloom Saree"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white text-stone-900"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }}
+                className={`w-full px-3 py-2 text-xs bg-stone-50 border rounded-xl focus:outline-none focus:bg-white text-stone-900 ${
+                  fieldErrors.name ? 'border-rose-500 focus:border-rose-600' : 'border-stone-300 focus:border-amber-600'
+                }`}
               />
+              {fieldErrors.name && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.name}</p>
+              )}
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                SKU Code *
+                SKU Code
               </label>
               <input
                 type="text"
-                required
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-mono bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white text-stone-900"
@@ -242,7 +270,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               <select
                 value={department}
                 onChange={(e) => handleDepartmentChange(e.target.value as Exclude<Department, 'all'>)}
-                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white font-medium text-stone-900"
+                className={`w-full px-3 py-2 text-xs bg-stone-50 border rounded-xl focus:outline-none focus:bg-white font-medium text-stone-900 ${
+                  fieldErrors.department ? 'border-rose-500 focus:border-rose-600' : 'border-stone-300 focus:border-amber-600'
+                }`}
               >
                 {DEPARTMENTS.filter(d => d.id !== 'all').map((d) => (
                   <option key={d.id} value={d.id}>
@@ -250,6 +280,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   </option>
                 ))}
               </select>
+              {fieldErrors.department && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.department}</p>
+              )}
             </div>
 
             <div>
@@ -258,8 +291,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white font-medium text-stone-900"
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  if (fieldErrors.category) setFieldErrors((prev) => ({ ...prev, category: undefined }));
+                }}
+                className={`w-full px-3 py-2 text-xs bg-stone-50 border rounded-xl focus:outline-none focus:bg-white font-medium text-stone-900 ${
+                  fieldErrors.category ? 'border-rose-500 focus:border-rose-600' : 'border-stone-300 focus:border-amber-600'
+                }`}
               >
                 {DEPARTMENT_CONFIG[department].categories.map((c) => (
                   <option key={c} value={c}>
@@ -267,6 +305,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   </option>
                 ))}
               </select>
+              {fieldErrors.category && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.category}</p>
+              )}
             </div>
           </div>
 
@@ -278,14 +319,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </label>
               <input
                 type="number"
-                required
                 min="0"
                 step="1"
                 placeholder="e.g. 2450"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono font-bold bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white text-stone-900"
+                onChange={(e) => {
+                  setPrice(e.target.value);
+                  if (fieldErrors.price) setFieldErrors((prev) => ({ ...prev, price: undefined }));
+                }}
+                className={`w-full px-3 py-2 text-xs font-mono font-bold bg-stone-50 border rounded-xl focus:outline-none focus:bg-white text-stone-900 ${
+                  fieldErrors.price ? 'border-rose-500 focus:border-rose-600' : 'border-stone-300 focus:border-amber-600'
+                }`}
               />
+              {fieldErrors.price && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.price}</p>
+              )}
             </div>
 
             <div>
@@ -325,12 +373,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Fabric & Weave *
+                Fabric & Weave (Optional)
               </label>
               <input
                 type="text"
-                required
-                placeholder="e.g. Handloom Tussar Silk"
+                placeholder="e.g. Cotton, Rayon"
                 value={fabric}
                 onChange={(e) => setFabric(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white text-stone-900"
@@ -471,7 +518,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
               {DEPARTMENT_CONFIG[department].sizes.map((s) => {
-                const currentStock = sizeStocks[s] !== undefined ? sizeStocks[s] : 5;
+                const currentStock = sizeStocks[s] !== undefined ? sizeStocks[s] : 0;
                 return (
                   <div key={s} className="bg-white p-2.5 rounded-xl border border-stone-200 text-center shadow-2xs">
                     <span className="block text-xs font-bold text-stone-900 mb-1">{s}</span>
@@ -508,6 +555,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* Modal Footer */}
+          {fieldErrors.submit && (
+            <p className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {fieldErrors.submit}
+            </p>
+          )}
           <div className="pt-3 border-t border-stone-200 flex items-center justify-end gap-3">
             <button
               type="button"

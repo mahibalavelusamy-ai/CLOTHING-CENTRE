@@ -58,6 +58,21 @@ export const StaffOrders: React.FC = () => {
   const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<'all' | PaymentStatus>('all');
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+
+  const handleStatusChange = async (orderId: string, newStatus: CustomerOrder['status']) => {
+    setRowErrors((prev) => {
+      const next = { ...prev };
+      delete next[orderId];
+      return next;
+    });
+    try {
+      await onUpdateOrderStatus(orderId, newStatus);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not update order status.';
+      setRowErrors((prev) => ({ ...prev, [orderId]: message }));
+    }
+  };
 
   // Filtered orders
   const filteredOrders = orders.filter((order) => {
@@ -433,18 +448,40 @@ export const StaffOrders: React.FC = () => {
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <select
-                          value={order.status}
-                          onChange={(e) => onUpdateOrderStatus(order.id, e.target.value as CustomerOrder['status'])}
-                          className={`text-[11px] font-bold px-2.5 py-1 rounded-full border focus:outline-none cursor-pointer ${getStatusBadge(order.status)}`}
-                        >
-                          <option value="Confirmed">Confirmed</option>
-                          <option value="Ready for Pickup">Ready for Pickup</option>
-                          <option value="Dispatched">Dispatched</option>
-                          <option value="Completed">Completed</option>
-                          <option value="Cancelled">Cancelled</option>
-                        </select>
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <select
+                            value={order.status}
+                            onChange={(e) => handleStatusChange(order.id, e.target.value as CustomerOrder['status'])}
+                            className={`text-[11px] font-bold px-2.5 py-1 rounded-full border focus:outline-none cursor-pointer ${getStatusBadge(order.status)}`}
+                          >
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Ready for Pickup">Ready for Pickup</option>
+                            <option value="Dispatched">Dispatched</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                          {rowErrors[order.id] && (
+                            <div className="flex items-start gap-1 text-left bg-rose-50 border border-rose-200 text-rose-700 rounded-lg px-2 py-1 text-[10px] font-medium max-w-[220px]">
+                              <AlertCircle className="w-3 h-3 shrink-0 mt-0.5 text-rose-600" />
+                              <span className="flex-1">{rowErrors[order.id]}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRowErrors((prev) => {
+                                    const next = { ...prev };
+                                    delete next[order.id];
+                                    return next;
+                                  })
+                                }
+                                className="text-rose-500 hover:text-rose-800 cursor-pointer shrink-0"
+                                aria-label="Dismiss error"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
 
                       {/* Quick Actions */}
@@ -454,7 +491,7 @@ export const StaffOrders: React.FC = () => {
                           {nextStatus && (
                             <button
                               type="button"
-                              onClick={() => onUpdateOrderStatus(order.id, nextStatus)}
+                              onClick={() => handleStatusChange(order.id, nextStatus)}
                               className="px-2.5 py-1.5 bg-stone-900 hover:bg-[#6D1A33] text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                               title={`Advance to ${nextStatus}`}
                             >
@@ -502,7 +539,7 @@ export const StaffOrders: React.FC = () => {
         isOpen={isDetailOpen}
         onClose={() => setIsDetailOpen(false)}
         onUpdateStatus={async (orderId, newStatus) => {
-          await onUpdateOrderStatus(orderId, newStatus);
+          await handleStatusChange(orderId, newStatus);
           if (selectedOrder && selectedOrder.id === orderId) {
             setSelectedOrder({ ...selectedOrder, status: newStatus });
           }

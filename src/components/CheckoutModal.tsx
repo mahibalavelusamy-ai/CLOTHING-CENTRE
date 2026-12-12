@@ -15,12 +15,13 @@ import {
   Copy, 
   Check 
 } from 'lucide-react';
-import { CartItem, CustomerOrder, PaymentMethod, PaymentStatus } from '../types';
+import { doc, getDoc } from 'firebase/firestore';
+import { ClothingItem, CartItem, CustomerOrder, PaymentMethod, PaymentStatus } from '../types';
 import { STORE_CENTRE_INFO } from '../data/clothingData';
 import { formatPrice, FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE, STORE_GSTIN } from '../lib/format';
 import { useAuth } from '../lib/authContext';
 import { CustomerAuthModal } from './CustomerAuthModal';
-import { parseFriendlyErrorMessage } from '../lib/firebase';
+import { db, parseFriendlyErrorMessage } from '../lib/firebase';
 import { buildLink, buildOrderMessage } from '../lib/whatsapp';
 
 interface CheckoutModalProps {
@@ -230,6 +231,31 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     setSubmitting(true);
     try {
+      // Re-read current stock for each cart line from Firestore before placing the order
+      for (const cartLine of cartItems) {
+        const snap = await getDoc(doc(db, 'clothing_items', cartLine.item.id));
+        if (!snap.exists()) {
+          setErrorMessage(
+            `"${cartLine.item.name}" (Size: ${cartLine.selectedSize}) is no longer available. Please remove it from your bag.`
+          );
+          setSubmitting(false);
+          return;
+        }
+        const liveItem = snap.data() as ClothingItem;
+        const liveSizeStock =
+          liveItem.sizes?.find((s) => s.size === cartLine.selectedSize)?.stock ?? 0;
+
+        if (cartLine.quantity > liveSizeStock) {
+          setErrorMessage(
+            liveSizeStock === 0
+              ? `"${cartLine.item.name}" (Size: ${cartLine.selectedSize}) is now sold out. Please remove it from your bag.`
+              : `Insufficient stock for "${cartLine.item.name}" (Size: ${cartLine.selectedSize}) — only ${liveSizeStock} left. Please update your bag.`
+          );
+          setSubmitting(false);
+          return;
+        }
+      }
+
       await onOrderPlaced(newOrder);
       setOrderComplete(newOrder);
 

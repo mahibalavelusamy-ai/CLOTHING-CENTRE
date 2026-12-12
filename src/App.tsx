@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './lib/authContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Storefront } from './components/Storefront';
 import { StaffLogin } from './components/staff/StaffLogin';
 import { StaffProtectedRoute } from './components/staff/StaffProtectedRoute';
@@ -12,36 +13,38 @@ import { StaffTeam } from './components/staff/StaffTeam';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public Customer Storefront */}
-          <Route path="/" element={<Storefront />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public Customer Storefront */}
+            <Route path="/" element={<Storefront />} />
 
-          {/* Staff Login */}
-          <Route path="/staff/login" element={<StaffLogin />} />
+            {/* Staff Login */}
+            <Route path="/staff/login" element={<StaffLogin />} />
 
-          {/* Protected Staff & Administration Portal */}
-          <Route
-            path="/staff"
-            element={
-              <StaffProtectedRoute>
-                <StaffPortalLayout />
-              </StaffProtectedRoute>
-            }
-          >
-            <Route index element={<Navigate to="dashboard" replace />} />
-            <Route path="dashboard" element={<StaffDashboard />} />
-            <Route path="products" element={<StaffProducts />} />
-            <Route path="inventory" element={<StaffInventory />} />
-            <Route path="orders" element={<StaffOrders />} />
-            <Route path="team" element={<StaffTeam />} />
-          </Route>
+            {/* Protected Staff & Administration Portal */}
+            <Route
+              path="/staff"
+              element={
+                <StaffProtectedRoute>
+                  <StaffPortalLayout />
+                </StaffProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<StaffDashboard />} />
+              <Route path="products" element={<StaffProducts />} />
+              <Route path="inventory" element={<StaffInventory />} />
+              <Route path="orders" element={<StaffOrders />} />
+              <Route path="team" element={<StaffTeam />} />
+            </Route>
 
-          {/* Fallback wildcard to Storefront */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            {/* Fallback wildcard to Storefront */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

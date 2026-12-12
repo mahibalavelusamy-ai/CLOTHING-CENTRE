@@ -122,9 +122,12 @@ export const Storefront: React.FC = () => {
   const [isOrdersOpen, setIsOrdersOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Toast Notification state
+  // Toast Notification & sync error state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -136,6 +139,7 @@ export const Storefront: React.FC = () => {
   // Real-time Firestore Synchronization
   useEffect(() => {
     let isMounted = true;
+    setSyncError(null);
 
     testFirestoreConnection()
       .then(() => {
@@ -155,10 +159,15 @@ export const Storefront: React.FC = () => {
         } else {
           setInventory(INITIAL_CLOTHING_ITEMS.map(ensureItemImages));
         }
+        setIsLoadingProducts(false);
+        setSyncError(null);
         setIsRealtimeConnected(true);
       },
       (err) => {
         console.warn('Realtime clothing items subscription warning:', err);
+        if (!isMounted) return;
+        setIsLoadingProducts(false);
+        setSyncError('Unable to sync live products right now.');
       }
     );
 
@@ -173,6 +182,8 @@ export const Storefront: React.FC = () => {
         },
         (err) => {
           console.warn('Realtime customer orders subscription notice:', err);
+          if (!isMounted) return;
+          setSyncError('Unable to sync your live orders right now.');
         }
       );
     }
@@ -182,7 +193,7 @@ export const Storefront: React.FC = () => {
       unsubscribeItems();
       if (unsubscribeOrders) unsubscribeOrders();
     };
-  }, [user?.uid]);
+  }, [user?.uid, retryNonce]);
 
   // Local fallback cache sync (-v3 keys)
   useEffect(() => {
@@ -468,10 +479,16 @@ export const Storefront: React.FC = () => {
   const handleUpdateCartQuantity = (index: number, newQty: number) => {
     setCart((prev) => {
       const updated = [...prev];
+      const line = updated[index];
+      if (!line) return prev;
       if (newQty <= 0) {
         updated.splice(index, 1);
       } else {
-        updated[index].quantity = newQty;
+        const sizeStock = line.item.sizes.find(s => s.size === line.selectedSize)?.stock ?? 0;
+        updated[index] = {
+          ...line,
+          quantity: sizeStock > 0 ? Math.min(sizeStock, newQty) : line.quantity
+        };
       }
       return updated;
     });
@@ -721,19 +738,49 @@ export const Storefront: React.FC = () => {
                 )}
 
                 {/* Product Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-                  {featuredProducts.slice(0, 8).map((item) => (
-                    <ProductCard
-                      key={`featured-${item.id}`}
-                      item={item}
-                      isWishlisted={wishlist.some((w) => w.id === item.id)}
-                      onToggleWishlist={handleToggleWishlist}
-                      onQuickView={(i) => setQuickViewItem(i)}
-                      onAddToCart={(i, size, colorIdx) => handleAddToCart(i, size, colorIdx, 1)}
-                      onOpenSizeGuide={() => setIsSizeGuideOpen(true)}
-                    />
-                  ))}
-                </div>
+                {syncError && (
+                  <div className="mb-6 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>{syncError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRetryNonce((n) => n + 1)}
+                      className="px-3 py-1 bg-amber-700 hover:bg-amber-800 text-white font-semibold rounded-full text-[11px] cursor-pointer shrink-0"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                {isLoadingProducts && inventory.length === 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div key={idx} className="rounded-[20px] bg-[#F5F5F7] aspect-[4/5] animate-pulse" />
+                    ))}
+                  </div>
+                ) : featuredProducts.length === 0 ? (
+                  <div className="bg-[#F5F5F7] border border-[#E8E8ED] rounded-2xl p-10 text-center">
+                    <ShoppingBag className="w-8 h-8 text-[#86868B] mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-[#1D1D1F]">No products in this collection yet</p>
+                    <p className="text-xs text-[#6E6E73] mt-1">Try another department or check back soon.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                    {featuredProducts.slice(0, 8).map((item) => (
+                      <ProductCard
+                        key={`featured-${item.id}`}
+                        item={item}
+                        isWishlisted={wishlist.some((w) => w.id === item.id)}
+                        onToggleWishlist={handleToggleWishlist}
+                        onQuickView={(i) => setQuickViewItem(i)}
+                        onAddToCart={(i, size, colorIdx) => handleAddToCart(i, size, colorIdx, 1)}
+                        onOpenSizeGuide={() => setIsSizeGuideOpen(true)}
+                      />
+                    ))}
+                  </div>
+                )}
               </section>
 
               {/* 5. Short 3-Column Brand Story Block */}
