@@ -595,17 +595,21 @@ export async function getAuthorizedStaffList(): Promise<AuthorizedStaff[]> {
 }
 
 export async function getAuthorizedStaffByEmail(email: string): Promise<AuthorizedStaff | null> {
-  const path = 'authorized_staff';
   const cleanEmail = email.toLowerCase().trim();
+  if (!cleanEmail) return null;
+  const path = `authorized_staff/${cleanEmail}`;
   try {
-    const q = query(collection(db, path), where('email', '==', cleanEmail));
-    const snapshot = await getDocs(q);
-    if (!snapshot.empty) {
-      const docData = snapshot.docs[0];
-      return { id: docData.id, ...docData.data() } as AuthorizedStaff;
+    const snap = await getDoc(doc(db, 'authorized_staff', cleanEmail));
+    if (snap.exists()) {
+      return { id: snap.id, ...snap.data() } as AuthorizedStaff;
     }
     return null;
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    const code = (error as { code?: string })?.code;
+    if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      return null;
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -647,9 +651,9 @@ export async function addAuthorizedStaffMember(data: {
   }
 
   try {
-    const newDocRef = doc(collection(db, path));
+    const newDocRef = doc(db, path, cleanEmail);
     const newEntry: AuthorizedStaff = {
-      id: newDocRef.id,
+      id: cleanEmail,
       email: cleanEmail,
       role: data.role,
       displayName: data.displayName?.trim() || cleanEmail.split('@')[0],
@@ -680,15 +684,16 @@ export async function updateAuthorizedStaffRole(
   email: string, 
   newRole: 'staff' | 'admin'
 ): Promise<void> {
-  const path = `authorized_staff/${staffId}`;
   const cleanEmail = email.toLowerCase().trim();
+  const docId = cleanEmail || staffId;
+  const path = `authorized_staff/${docId}`;
 
   if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
     throw new Error('Cannot change the role of the primary Super Administrator.');
   }
 
   try {
-    await updateDoc(doc(db, 'authorized_staff', staffId), { role: newRole });
+    await updateDoc(doc(db, 'authorized_staff', docId), { role: newRole });
 
     // Sync to users collection
     try {
@@ -705,15 +710,16 @@ export async function updateAuthorizedStaffRole(
 }
 
 export async function removeAuthorizedStaffMember(staffId: string, email: string): Promise<void> {
-  const path = `authorized_staff/${staffId}`;
   const cleanEmail = email.toLowerCase().trim();
+  const docId = cleanEmail || staffId;
+  const path = `authorized_staff/${docId}`;
 
   if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
     throw new Error('Cannot revoke access for the primary Super Administrator.');
   }
 
   try {
-    await deleteDoc(doc(db, 'authorized_staff', staffId));
+    await deleteDoc(doc(db, 'authorized_staff', docId));
 
     // Revert user role in users collection to 'customer'
     try {
@@ -726,6 +732,31 @@ export async function removeAuthorizedStaffMember(staffId: string, email: string
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function migrateLegacyStaffEntries(): Promise<{ moved: number }> {
+  const path = 'authorized_staff';
+  let moved = 0;
+  try {
+    const snapshot = await getDocs(collection(db, path));
+    for (const d of snapshot.docs) {
+      const data = d.data() as AuthorizedStaff;
+      const cleanEmail = (data.email || '').toLowerCase().trim();
+      if (!cleanEmail || d.id === cleanEmail) continue;
+
+      const migratedEntry: AuthorizedStaff = {
+        ...data,
+        id: cleanEmail,
+        email: cleanEmail,
+      };
+      await setDoc(doc(db, path, cleanEmail), migratedEntry);
+      await deleteDoc(doc(db, path, d.id));
+      moved += 1;
+    }
+    return { moved };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

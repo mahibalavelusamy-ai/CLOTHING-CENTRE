@@ -12,11 +12,11 @@ rules_version = '2';
 //   - Fields: uid (string), email (string), role ('customer' | 'staff' | 'admin')
 //
 // Collection: /authorized_staff/{staffId}
-//   - Document ID: Valid alphanumeric/hyphen/underscore identifier
+//   - Document ID: Lowercase normalized email address (1-254 chars)
 //   - Fields:
-//       - email: string (required, 1-254 chars)
+//       - email: string (required, 1-254 chars, matches staffId)
 //       - role: string (required, 'staff' | 'admin')
-//   - Reads: allow get, list if isSignedIn()
+//   - Reads: allow get if verifiedEmail() && (isStaff() || email.lower() == staffId); allow list only if isStaff()
 //   - Writes: allow create, update, delete only if isAdmin()
 //
 // Collection: /clothing_items/{itemId}
@@ -35,6 +35,10 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidEmailId(id) {
+      return id is string && id.size() <= 254 && id.matches('^[a-z0-9._%+@\\-]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -47,22 +51,37 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function verifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function staffDocPath() {
+      return /databases/$(database)/documents/authorized_staff/$(request.auth.token.email.lower());
+    }
+
+    function hasStaffEntry() {
+      return verifiedEmail() && exists(staffDocPath());
+    }
+
     // Role verification
-    // 1. Bootstrapped admin email check for boutique administrator
-    // 2. Or explicit 'admin' role in /users/{uid} document
+    // 1. Bootstrapped admin email check (requires email_verified == true to prevent unverified-email admin impersonation)
+    // 2. Or explicit 'admin' role in /authorized_staff/{email} document
+    // 3. Or explicit 'admin' role in /users/{uid} document (legacy fallback)
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.email == 'mahibalavelusamy@gmail.com') ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        (verifiedEmail() && request.auth.token.email == 'mahibalavelusamy@gmail.com') ||
+        (hasStaffEntry() && get(staffDocPath()).data.role == 'admin') ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
     }
 
-    // Staff verification: admin has all staff privileges, or user has 'staff' role
+    // Staff verification: admin has all staff privileges, or user has 'staff'/'admin' role in /authorized_staff/{email} or /users/{uid}
     function isStaff() {
       return isSignedIn() && (
         isAdmin() ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        (hasStaffEntry() && get(staffDocPath()).data.role in ['staff', 'admin']) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['staff', 'admin'])
       );
     }
@@ -87,12 +106,12 @@ service cloud.firestore {
       allow list: if isAdmin();
 
       // Sign-up: customers can create their own record with role 'customer'.
-      // Only bootstrapped admin can register with admin/staff role directly.
+      // Only bootstrapped admin with a verified email can register with admin/staff role directly (prevents unverified-email privilege escalation).
       allow create: if isValidId(userId) && isSignedIn() && request.auth.uid == userId &&
         incoming().uid == request.auth.uid &&
         incoming().email is string &&
         (
-          (request.auth.token.email == 'mahibalavelusamy@gmail.com') ||
+          (request.auth.token.email == 'mahibalavelusamy@gmail.com' && request.auth.token.email_verified == true) ||
           incoming().role == 'customer'
         );
 
@@ -112,18 +131,16 @@ service cloud.firestore {
 
     // Authorized Staff Roster
     match /authorized_staff/{staffId} {
-      // Authenticated users need to check authorization during login or when viewing staff roster
-      allow get: if isValidId(staffId) && isSignedIn();
-      allow list: if isSignedIn();
+      // Staff/admin can read any entry; verified users can look up only their own normalized email entry during login.
+      allow get: if isValidEmailId(staffId) && verifiedEmail() && (isStaff() || request.auth.token.email.lower() == staffId);
+      allow list: if isStaff();
 
       // Only administrators can add, edit, or remove pre-authorized staff
-      allow create: if isValidId(staffId) && isAdmin() &&
-        isValidAuthorizedStaff(incoming());
+      allow create: if isAdmin() && isValidEmailId(staffId) && isValidAuthorizedStaff(incoming()) && incoming().email == staffId;
 
-      allow update: if isValidId(staffId) && isAdmin() &&
-        isValidAuthorizedStaff(incoming());
+      allow update: if isAdmin() && isValidEmailId(staffId) && isValidAuthorizedStaff(incoming()) && incoming().email == staffId;
 
-      allow delete: if isValidId(staffId) && isAdmin();
+      allow delete: if isAdmin() && isValidEmailId(staffId);
     }
 
     // Clothing Items Collection
@@ -140,8 +157,11 @@ service cloud.firestore {
         incoming().category is string &&
         incoming().inStockTotal is number && incoming().inStockTotal >= 0;
 
-      // Only authenticated staff/admin can update stock, prices, or details
-      allow update: if isValidId(itemId) && isStaff();
+      // Only authenticated staff/admin can update stock, prices, or details; validate non-negative numeric stock and price to prevent negative inventory/pricing corruption.
+      allow update: if isValidId(itemId) &&
+        isStaff() &&
+        incoming().inStockTotal is number && incoming().inStockTotal >= 0 &&
+        incoming().price is number && incoming().price >= 0;
 
       // Only authenticated staff/admin can delete garments
       allow delete: if isValidId(itemId) && isStaff();
@@ -157,14 +177,16 @@ service cloud.firestore {
       // List orders: Staff can list all orders. Authenticated customers can list only their own orders
       allow list: if isStaff() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
 
-      // Customer order placement
+      // Customer order placement: enforce ownership, valid initial workflow state (block client-forged 'paid' or pre-deducted stock), positive total, and bounded non-empty items list.
       allow create: if isValidId(orderId) &&
         isSignedIn() &&
         incoming().customerUid == request.auth.uid &&
         incoming().status == 'Confirmed' &&
-        incoming().totalAmount is number && incoming().totalAmount >= 0 &&
-        incoming().customer is map &&
-        incoming().paymentStatus in ['unpaid', 'verification_pending', 'paid'];
+        incoming().stockDeducted == false &&
+        incoming().paymentStatus in ['unpaid', 'verification_pending'] &&
+        incoming().totalAmount is number && incoming().totalAmount > 0 &&
+        incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 30 &&
+        incoming().customer is map;
 
       // Only store staff and admin can update order fulfillment status
       allow update: if isValidId(orderId) && isStaff();

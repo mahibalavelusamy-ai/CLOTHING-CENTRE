@@ -9,7 +9,8 @@ import {
   subscribeToAuthorizedStaff,
   addAuthorizedStaffMember,
   updateAuthorizedStaffRole,
-  removeAuthorizedStaffMember
+  removeAuthorizedStaffMember,
+  migrateLegacyStaffEntries
 } from '../../lib/firebase';
 import { UserProfile, UserRole, AuthorizedStaff } from '../../types';
 import { 
@@ -67,6 +68,7 @@ export const StaffTeam: React.FC = () => {
     targetRole: 'staff' | 'admin';
   } | null>(null);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [isMigrating, setIsMigrating] = useState(false);
 
   // Subscribe to authorized staff in real-time
   useEffect(() => {
@@ -109,6 +111,23 @@ export const StaffTeam: React.FC = () => {
   const showSuccess = (msg: string) => {
     setSuccessNotice(msg);
     setTimeout(() => setSuccessNotice(null), 5000);
+  };
+
+  const handleFixOldEntries = async () => {
+    setError(null);
+    setIsMigrating(true);
+    try {
+      const { moved } = await migrateLegacyStaffEntries();
+      showSuccess(
+        moved > 0
+          ? `Moved ${moved} legacy staff ${moved === 1 ? 'entry' : 'entries'} to email-keyed documents.`
+          : 'All authorized staff entries are already up to date (0 moved).'
+      );
+    } catch (err) {
+      setError(parseFriendlyErrorMessage(err));
+    } finally {
+      setIsMigrating(false);
+    }
   };
 
   // If not admin, redirect to staff dashboard
@@ -260,16 +279,29 @@ export const StaffTeam: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            fetchUsers();
-          }}
-          disabled={loadingUsers}
-          className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 shadow-2xs self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin text-amber-600' : ''}`} />
-          <span>Refresh Data</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleFixOldEntries}
+              disabled={isMigrating}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+            >
+              <KeyRound className={`w-3.5 h-3.5 ${isMigrating ? 'animate-spin' : ''}`} />
+              <span>{isMigrating ? 'Fixing...' : 'Fix old entries'}</span>
+            </button>
+          )}
+          <button
+            onClick={() => {
+              fetchUsers();
+            }}
+            disabled={loadingUsers}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin text-amber-600' : ''}`} />
+            <span>Refresh Data</span>
+          </button>
+        </div>
       </div>
 
       {/* Notifications */}

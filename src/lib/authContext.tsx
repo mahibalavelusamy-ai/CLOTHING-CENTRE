@@ -41,54 +41,66 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [effectiveRole, setEffectiveRole] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrCreateProfile = async (firebaseUser: User, fallbackRole: UserRole = 'customer'): Promise<UserProfile> => {
+  const resolveEffectiveRole = async (firebaseUser: User, storedRole?: UserRole): Promise<UserRole> => {
+    const emailLower = (firebaseUser.email || '').toLowerCase().trim();
+    if (emailLower === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      return 'admin';
+    }
+
+    if (emailLower) {
+      try {
+        const authorizedEntry = await getAuthorizedStaffByEmail(emailLower);
+        if (authorizedEntry) {
+          return authorizedEntry.role;
+        }
+      } catch (err) {
+        console.error('Failed to look up authorized staff entry, keeping stored role:', err);
+        return storedRole || 'customer';
+      }
+    }
+
+    return storedRole || 'customer';
+  };
+
+  const fetchOrCreateProfile = async (
+    firebaseUser: User
+  ): Promise<{ profile: UserProfile; role: UserRole }> => {
     const emailLower = (firebaseUser.email || '').toLowerCase().trim();
     const isBootstrappedAdmin = emailLower === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
 
+    let existing: UserProfile | null = null;
     try {
-      const existing = await getUserProfileFromFirestore(firebaseUser.uid);
+      existing = await getUserProfileFromFirestore(firebaseUser.uid);
 
-      let targetRole: UserRole = fallbackRole;
-      if (isBootstrappedAdmin) {
-        targetRole = 'admin';
-      } else if (emailLower) {
-        const authorizedEntry = await getAuthorizedStaffByEmail(emailLower);
-        if (authorizedEntry) {
-          targetRole = authorizedEntry.role;
-        } else if (existing?.role === 'staff' || existing?.role === 'admin') {
-          targetRole = existing.role;
-        }
+      if (!existing) {
+        const newProfile: UserProfile = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
+          role: isBootstrappedAdmin ? 'admin' : 'customer',
+          createdAt: new Date().toISOString()
+        };
+        await saveUserProfileToFirestore(newProfile);
+        existing = newProfile;
       }
 
-      if (existing) {
-        if (existing.role !== targetRole) {
-          const updated: UserProfile = { ...existing, role: targetRole };
-          await saveUserProfileToFirestore(updated);
-          return updated;
-        }
-        return existing;
-      }
-
-      // Create new profile
-      const newProfile: UserProfile = {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
-        role: targetRole,
-        createdAt: new Date().toISOString()
-      };
-      await saveUserProfileToFirestore(newProfile);
-      return newProfile;
+      const resolvedRole = await resolveEffectiveRole(firebaseUser, existing.role);
+      return { profile: existing, role: resolvedRole };
     } catch (err) {
       console.error('Error fetching or creating profile:', err);
+      const fallbackRole: UserRole = isBootstrappedAdmin ? 'admin' : (existing?.role || 'customer');
       return {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || 'User',
-        role: isBootstrappedAdmin ? 'admin' : fallbackRole,
-        createdAt: new Date().toISOString()
+        profile: existing || {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || 'User',
+          role: fallbackRole,
+          createdAt: new Date().toISOString()
+        },
+        role: fallbackRole
       };
     }
   };
@@ -97,10 +109,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
-        const userProfile = await fetchOrCreateProfile(currentUser);
+        const { profile: userProfile, role: resolvedRole } = await fetchOrCreateProfile(currentUser);
         setProfile(userProfile);
+        setEffectiveRole(resolvedRole);
       } else {
         setProfile(null);
+        setEffectiveRole(null);
       }
       setLoading(false);
     });
@@ -110,15 +124,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProfile = async () => {
     if (auth.currentUser) {
-      const p = await fetchOrCreateProfile(auth.currentUser);
-      setProfile(p);
+      const { profile: userProfile, role: resolvedRole } = await fetchOrCreateProfile(auth.currentUser);
+      setProfile(userProfile);
+      setEffectiveRole(resolvedRole);
     }
   };
 
   const handleSignInWithEmail = async (email: string, pass: string): Promise<User> => {
     const cred = await signInWithEmailAndPassword(auth, email, pass);
-    const p = await fetchOrCreateProfile(cred.user);
-    setProfile(p);
+    const { profile: userProfile, role: resolvedRole } = await fetchOrCreateProfile(cred.user);
+    setProfile(userProfile);
+    setEffectiveRole(resolvedRole);
     return cred.user;
   };
 
@@ -126,7 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     email: string, 
     pass: string, 
     displayName: string,
-    desiredRole: UserRole = 'customer'
+    _desiredRole: UserRole = 'customer'
   ): Promise<User> => {
     const cred = await createUserWithEmailAndPassword(auth, email, pass);
     try {
@@ -134,8 +150,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (verErr) {
       console.warn('Could not send immediate verification email:', verErr);
     }
-    const isBootstrapped = email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-    const finalRole: UserRole = isBootstrapped ? 'admin' : (desiredRole === 'staff' ? 'customer' : 'customer'); // Prevent rogue staff self-registration
+    const isBootstrapped = email.toLowerCase().trim() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+    const finalRole: UserRole = isBootstrapped ? 'admin' : 'customer';
     const newProfile: UserProfile = {
       uid: cred.user.uid,
       email: cred.user.email || email,
@@ -145,13 +161,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     await saveUserProfileToFirestore(newProfile);
     setProfile(newProfile);
+    const resolvedRole = await resolveEffectiveRole(cred.user, finalRole);
+    setEffectiveRole(resolvedRole);
     return cred.user;
   };
 
-  const handleSignInWithGoogle = async (desiredRole: UserRole = 'customer'): Promise<User> => {
+  const handleSignInWithGoogle = async (_desiredRole: UserRole = 'customer'): Promise<User> => {
     const cred = await signInWithPopup(auth, googleAuthProvider);
-    const p = await fetchOrCreateProfile(cred.user, desiredRole);
-    setProfile(p);
+    const { profile: userProfile, role: resolvedRole } = await fetchOrCreateProfile(cred.user);
+    setProfile(userProfile);
+    setEffectiveRole(resolvedRole);
     return cred.user;
   };
 
@@ -159,6 +178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOut(auth);
     setUser(null);
     setProfile(null);
+    setEffectiveRole(null);
   };
 
   const reloadUser = async (): Promise<User | null> => {
@@ -182,7 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await sendPasswordReset(targetEmail);
   };
 
-  const role: UserRole | null = profile?.role || null;
+  const role: UserRole | null = effectiveRole ?? profile?.role ?? null;
   const isStaff = role === 'staff' || role === 'admin';
   const isAdmin = role === 'admin';
 
